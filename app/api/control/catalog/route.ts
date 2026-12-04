@@ -202,6 +202,30 @@ export async function GET() {
       }),
     );
 
+    // Platform-wide provisioning truth for the readiness board. This RPC is
+    // guarded by platform control access; when the viewer lacks that access
+    // it fails and the board reports the summary as unavailable rather than
+    // guessing from tenant-scoped rows.
+    const { data: deploymentRows, error: deploymentsError } =
+      await supabase.rpc("get_platform_product_deployment_summary");
+
+    if (deploymentsError) {
+      console.error(
+        "Catalogue platform deployment summary failed:",
+        deploymentsError.message,
+      );
+    }
+
+    type DeploymentRow = {
+      product_code: string;
+      product_name: string;
+      active_organizations: number;
+      organization_names: string[];
+    };
+    const deploymentList: DeploymentRow[] = deploymentsError
+      ? []
+      : ((deploymentRows ?? []) as DeploymentRow[]);
+
     return jsonResponse({
       source: "supabase",
       products: products.map((product) => ({
@@ -209,6 +233,14 @@ export async function GET() {
         modules: modulesByProduct.get(product.id) ?? [],
       })),
       organizationProducts,
+      platformDeployments: deploymentsError
+        ? null
+        : deploymentList.map((row) => ({
+            productCode: row.product_code,
+            productName: row.product_name,
+            activeOrganizations: Number(row.active_organizations),
+            organizationNames: row.organization_names ?? [],
+          })),
       moduleDefinitionCount: modules.length,
       activeModuleDefinitionCount: modules.filter(
         (moduleDefinition) => moduleDefinition.status === "active",

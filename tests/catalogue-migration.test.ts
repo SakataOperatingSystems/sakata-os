@@ -24,7 +24,40 @@ describe("curated catalogue migration", () => {
     expect(migration).toContain("on conflict (product_definition_id, module_definition_id) do nothing;");
     expect(migration).toContain("actual.name <> expected.name");
     expect(migration).toContain("duplicate.name");
+    expect(migration).toContain(
+      "insert into public.module_definitions (code, name, status)",
+    );
+    expect(migration).toContain(
+      "select distinct module_code, module_name, 'active'",
+    );
+    expect(migration).toContain("set status = 'suspended'");
+    expect(migration).toContain("product.code = 'school_os'");
     expect(migration).not.toMatch(/do update set/i);
+  });
+
+  it("normalizes only known legacy product labels before validating canonical identities", () => {
+    for (const [code, legacyName, canonicalName] of [
+      ["school_os", "SAKATA School OS", "SAKATA Education OS"],
+      ["retail_os", "SAKATA Retail OS", "SAKATA Commerce OS"],
+      ["real_estate_os", "SAKATA Real Estate OS", "SAKATA Property OS"],
+      ["hotel_os", "SAKATA Hotel OS", "SAKATA Hospitality OS"],
+      ["factory_os", "SAKATA Factory OS", "SAKATA Manufacturing OS"],
+      ["wholesale_os", "SAKATA Wholesale OS", "SAKATA Supply Chain OS"],
+      [
+        "hospital_os",
+        "SAKATA Hospital OS",
+        "SAKATA Healthcare Administration OS",
+      ],
+    ]) {
+      expect(migration).toContain(
+        `('${code}', '${legacyName}', '${canonicalName}')`,
+      );
+    }
+
+    expect(migration).toContain(
+      "and product.name = name_aliases.legacy_name",
+    );
+    expect(migration).toContain("actual.name <> expected.name");
   });
 
   it("reuses exactly twelve verified existing module definitions per product", () => {

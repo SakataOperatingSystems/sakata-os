@@ -1,4 +1,7 @@
-﻿import { requirePermission } from "@/app/lib/auth/authorization";
+import {
+  hasPermission,
+  requirePermission,
+} from "@/app/lib/auth/authorization";
 import { getOrganizationContext } from "@/app/lib/auth/organization-context";
 import { createClient } from "@/app/lib/supabase/server";
 
@@ -300,12 +303,16 @@ export default async function AdmissionStudentVerificationPage() {
 
   let tasks: TaskRow[] = [];
 
-  if (linkedTaskIds.length > 0) {
-    const { data: taskRows, error: tasksError } = await supabase
-      .from("tasks")
-      .select("id, title, status, priority")
-      .eq("organization_id", context.organization.id)
-      .in("id", linkedTaskIds);
+  if (linkedTaskIds.length > 0 && await hasPermission("core.tasks.read")) {
+    const { data: taskRows, error: tasksError } = await supabase.rpc(
+      "get_school_tasks_for_current_user",
+      {
+        p_organization_id: context.organization.id,
+        p_search: null,
+        p_status: null,
+        p_priority: null,
+      },
+    );
 
     if (tasksError) {
       throw new Error(
@@ -313,7 +320,9 @@ export default async function AdmissionStudentVerificationPage() {
       );
     }
 
-    tasks = (taskRows ?? []) as TaskRow[];
+    const linkedTaskIdSet = new Set(linkedTaskIds);
+    tasks = ((taskRows ?? []) as TaskRow[])
+      .filter((task) => linkedTaskIdSet.has(task.id));
   }
 
   const workflowInstanceIds = [

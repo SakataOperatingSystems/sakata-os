@@ -1,5 +1,6 @@
 ﻿import { createClient } from "@/app/lib/supabase/server";
 import { getPlatformControlPlaneAccess } from "@/app/lib/auth/authorization";
+import { getOrganizationContext } from "@/app/lib/auth/organization-context";
 import ContinueRedirect from "./continue-redirect";
 
 export default async function ContinueAfterAuthenticationPage() {
@@ -32,34 +33,7 @@ export default async function ContinueAfterAuthenticationPage() {
     return <ContinueRedirect destination="/onboarding" />;
   }
 
-  const { data: membership, error: membershipError } = await supabase
-    .from("organization_memberships")
-    .select(
-      `
-        id,
-        organizations (
-          id,
-          status
-        )
-      `
-    )
-    .eq("user_profile_id", profile.id)
-    .eq("status", "active")
-    .maybeSingle();
-
-  if (membershipError) {
-    throw new Error(
-      `Failed to resolve active organization membership: ${membershipError.message}`
-    );
-  }
-
-  const organization = Array.isArray(membership?.organizations)
-    ? membership.organizations[0]
-    : membership?.organizations;
-
-  if (!membership || organization?.status !== "active") {
-    return <ContinueRedirect destination="/onboarding" />;
-  }
+  await getOrganizationContext();
 
   const destination = (await getPlatformControlPlaneAccess())
     ? "/control"

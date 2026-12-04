@@ -8,7 +8,12 @@ import {
   type CatalogueRegistryProduct,
   type CatalogueRegistryResponse,
 } from "./catalogue-registry";
+import {
+  assessRegistryProduct,
+  formatImplementationReadiness,
+} from "./catalogue";
 import { getModuleDestination } from "./module-destinations";
+import { ProvisioningPanel } from "./provisioning-panel";
 
 type Product = {
   id: string;
@@ -271,6 +276,13 @@ const products: Product[] = [
 
 const categories = ["All systems", "Education", "Business", "Commerce", "Finance", "Operations", "Services", "Industry"];
 
+const implementedEducationCapabilities = new Set([
+  "Applicant-to-student conversion",
+  "Academic year and term management",
+  "Class, subject and teacher allocation",
+  "Fee schedules, invoices and balances",
+]);
+
 function IconMark({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
     <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-xl font-bold text-white shadow-lg ${className}`}>
@@ -291,6 +303,7 @@ export default function ProductCatalogPage() {
     useState<CatalogueRegistryResponse | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
+  const cancelledRef = useRef(false);
 
   const closeSelectedProduct = useCallback(() => {
     if (!selected) return;
@@ -306,42 +319,59 @@ export default function ProductCatalogPage() {
     setSelected(null);
   }, [selected]);
 
+  const fetchCatalogue = useCallback(async () => {
+    const response = await fetch("/api/control/catalog", {
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      throw new Error(`Catalogue API returned ${response.status}`);
+    }
+
+    return parseCatalogueRegistryResponse(await response.json());
+  }, []);
+
+  const loadCatalogue = useCallback(async () => {
+    try {
+      const registryProducts = await fetchCatalogue();
+
+      if (!cancelledRef.current) {
+        setRegistryData(registryProducts);
+        setCatalogueStatus("available");
+      }
+    } catch (error) {
+      console.error("Unable to verify the product registry:", error);
+
+      if (!cancelledRef.current) {
+        setCatalogueStatus("unavailable");
+      }
+    }
+  }, [fetchCatalogue]);
+
   useEffect(() => {
+    cancelledRef.current = false;
     let cancelled = false;
 
-    async function loadCatalogue() {
-      try {
-        const response = await fetch("/api/control/catalog", {
-          cache: "no-store",
-        });
-
-        if (!response.ok) {
-          throw new Error(`Catalogue API returned ${response.status}`);
-        }
-
-        const registryProducts = parseCatalogueRegistryResponse(
-          await response.json(),
-        );
-
+    void fetchCatalogue()
+      .then((registryProducts) => {
         if (!cancelled) {
           setRegistryData(registryProducts);
           setCatalogueStatus("available");
         }
-      } catch (error) {
+      })
+      .catch((error: unknown) => {
         console.error("Unable to verify the product registry:", error);
 
         if (!cancelled) {
           setCatalogueStatus("unavailable");
         }
-      }
-    }
-
-    void loadCatalogue();
+      });
 
     return () => {
       cancelled = true;
+      cancelledRef.current = true;
     };
-  }, []);
+  }, [fetchCatalogue]);
 
   useEffect(() => {
     function syncSelectedProduct() {
@@ -450,6 +480,54 @@ export default function ProductCatalogPage() {
         )?.status ?? "not enabled"
       : "not available";
 
+  const getPlatformDeployment = (
+    registryProduct: CatalogueRegistryProduct | undefined,
+  ) =>
+    registryProduct
+      ? registryData?.platformDeployments?.find(
+          ({ productCode }) => productCode === registryProduct.code,
+        )
+      : undefined;
+
+  const getReadiness = (product: Product) => {
+    const registryProduct = getRegistryProduct(product);
+    if (!registryProduct) return null;
+    return assessRegistryProduct(
+      registryProduct,
+      getOrganizationProductStatus(registryProduct) === "active",
+    );
+  };
+
+  const getPlatformDeploymentLine = (
+    registryProduct: CatalogueRegistryProduct | undefined,
+  ) => {
+    if (catalogueStatus !== "available") {
+      return "Deployment status not verified";
+    }
+    if (!registryProduct) return "No active product definition visible";
+    if (registryData?.platformDeployments === null) {
+      return "Platform-wide deployments require control access";
+    }
+    const deployment = getPlatformDeployment(registryProduct);
+    const organizationWord =
+      deployment?.activeOrganizations === 1 ? "organization" : "organizations";
+    const platformPart = deployment
+      ? deployment.activeOrganizations > 0
+        ? `Live for ${deployment.activeOrganizations} ${organizationWord}`
+        : "Not deployed to any organization"
+      : "No deployment recorded";
+    const ownStatus = getOrganizationProductStatus(registryProduct);
+    return `${platformPart} · This org: ${ownStatus}`;
+  };
+
+  const implementedProductCount = useMemo(
+    () =>
+      products.filter((product) => getReadiness(product)?.readiness !== "not_assessed")
+        .length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [registryData],
+  );
+
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
     return products.filter((product) => {
@@ -494,7 +572,7 @@ export default function ProductCatalogPage() {
                 aria-live="polite"
               >
                 {catalogueStatus === "available"
-                  ? `${registryData?.products.length ?? 0}/16 REGISTERED · ${registryData?.activeModuleDefinitionCount ?? 0}/${registryData?.moduleDefinitionCount ?? 0} ACTIVE MODULES · ${registryData?.products.reduce((count, product) => count + getActiveModuleCount(product), 0) ?? 0} ACTIVE LINKS`
+                  ? `${registryData?.products.length ?? 0}/16 DEFINITIONS · ${registryData?.activeModuleDefinitionCount ?? 0} MODULE SCOPE LINKS · ${implementedProductCount}/16 IMPLEMENTED`
                   : catalogueStatus === "checking"
                     ? "CHECKING REGISTRY"
                     : "REGISTRY UNAVAILABLE"}
@@ -646,20 +724,21 @@ export default function ProductCatalogPage() {
                     <div className={`mt-5 border-t border-slate-100 pt-4 ${view === "list" ? "sm:mt-0 sm:min-w-[150px] sm:border-0 sm:pt-0" : ""}`}>
                       <div className="flex items-center justify-between gap-3">
                         <div>
-                          <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Database connection</div>
+                          <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Module scope defined</div>
                           <div className="mt-1 text-sm font-bold text-slate-800">
                             {catalogueStatus === "checking"
                               ? "Checking registry"
                               : catalogueStatus === "unavailable"
                                 ? "Registry unavailable"
-                                : `${getActiveModuleCount(getRegistryProduct(product))} / 12 active modules`}
+                                : `${getActiveModuleCount(getRegistryProduct(product))} / 12 registry modules`}
                           </div>
                           <div className="mt-1 text-[10px] text-slate-500">
-                            {catalogueStatus !== "available"
-                              ? "Organization enablement not verified"
-                              : getRegistryProduct(product)
-                                ? `Organization: ${getOrganizationProductStatus(getRegistryProduct(product))}`
-                                : "No active product definition visible"}
+                            {getPlatformDeploymentLine(getRegistryProduct(product))}
+                          </div>
+                          <div className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-violet-600">
+                            {catalogueStatus === "available" && getRegistryProduct(product)
+                              ? formatImplementationReadiness(getReadiness(product)?.readiness ?? "not_assessed")
+                              : "Readiness not verified"}
                           </div>
                         </div>
                         <button
@@ -729,10 +808,12 @@ export default function ProductCatalogPage() {
             </div>
             <div className="grid gap-8 p-6 sm:p-9 lg:grid-cols-[1fr_0.85fr]">
               <div>
-                <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-violet-600">Registry status</div>
-                <h3 className="mt-2 text-xl font-bold">Database-backed connections</h3>
+                <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-violet-600">Registry & deployment status</div>
+                <h3 className="mt-2 text-xl font-bold">Evidence-backed readiness</h3>
                 {(() => {
                   const registeredProduct = getRegistryProduct(selected);
+                  const deployment = getPlatformDeployment(registeredProduct);
+                  const readiness = getReadiness(selected);
                   return (
                     <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
                       <p>
@@ -746,26 +827,50 @@ export default function ProductCatalogPage() {
                               : "No active definition visible"}
                       </p>
                       <p className="mt-2">
-                        <span className="font-semibold">Modules assigned:</span>{" "}
+                        <span className="font-semibold">Module scope links:</span>{" "}
                         {catalogueStatus === "available"
                           ? `${getActiveModuleCount(registeredProduct)} / 12 active (${registeredProduct?.modules.length ?? 0} assignments recorded)`
                           : "Not verified"}
                       </p>
                       <p className="mt-2">
-                        <span className="font-semibold">Organization enabled:</span>{" "}
+                        <span className="font-semibold">Live deployments (platform-wide):</span>{" "}
+                        {catalogueStatus !== "available"
+                          ? "Not verified"
+                          : registryData?.platformDeployments === null
+                            ? "Requires platform control access"
+                            : deployment && deployment.activeOrganizations > 0
+                              ? `${deployment.activeOrganizations} organization(s): ${deployment.organizationNames.join(", ")}`
+                              : "None"}
+                      </p>
+                      <p className="mt-2">
+                        <span className="font-semibold">This organization:</span>{" "}
                         {catalogueStatus === "available"
                           ? getOrganizationProductStatus(registeredProduct)
                           : "Not verified"}
                       </p>
                       <p className="mt-2">
-                        <span className="font-semibold">Application functionality:</span>{" "}
-                        Not verified
+                        <span className="font-semibold">Implementation readiness:</span>{" "}
+                        {catalogueStatus === "available" && readiness
+                          ? formatImplementationReadiness(readiness.readiness)
+                          : "Not verified"}
                       </p>
+                      {catalogueStatus === "available" && readiness && (
+                        <p className="mt-2 text-xs leading-5 text-slate-600">
+                          {readiness.evidence}
+                        </p>
+                      )}
                     </div>
                   );
                 })()}
-                <h3 className="mt-6 text-lg font-bold">Registered modules & destinations</h3>
-                <p className="mt-1 text-xs text-slate-500">
+                <ProvisioningPanel
+                  productCode={productCodeById.get(selected.id)}
+                  productName={selected.name}
+                  onDeployed={() => {
+                    cancelledRef.current = false;
+                    void loadCatalogue();
+                  }}
+                />
+                <h3 className="mt-6 text-lg font-bold">Registered modules & destinations</h3>                <p className="mt-1 text-xs text-slate-500">
                   Routes are offered only for verified module codes with an implemented application page. Destination pages enforce their own permissions.
                 </p>
                 {catalogueStatus === "available" &&
@@ -810,12 +915,45 @@ export default function ProductCatalogPage() {
                         : "No registered module assignments are visible for this product."}
                   </p>
                 )}
-                <h3 className="mt-8 text-lg font-bold">Core capabilities</h3>
+                <h3 className="mt-8 text-lg font-bold">Defined capability scope</h3>
+                <p className="mt-1 text-xs leading-5 text-slate-500">
+                  Product definitions describe intended scope. They do not mean a module is implemented or verified.
+                </p>
                 <ul className="mt-3 space-y-3">
                   {selected.capabilities.map((capability) => (
-                    <li key={capability} className="flex gap-3 text-sm leading-6 text-slate-600">
-                      <span className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xs font-bold text-emerald-600">✓</span>
-                      {capability}
+                    <li key={capability} className="flex items-start gap-3 text-sm leading-6 text-slate-600">
+                      {(() => {
+                        const taskMvpCapability =
+                          selected.id === "business" &&
+                          capability === "Task ownership and deadlines";
+                        const implementedEducationCapability =
+                          selected.id === "education" &&
+                          implementedEducationCapabilities.has(capability);
+                        const implementedCapability =
+                          taskMvpCapability || implementedEducationCapability;
+                        const plannedBusinessCapability =
+                          selected.id === "business" &&
+                          !taskMvpCapability;
+
+                        return (
+                          <span
+                            className={`mt-1 shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
+                              implementedCapability
+                                ? "bg-violet-100 text-violet-800"
+                                : "bg-slate-100 text-slate-500"
+                            }`}
+                          >
+                            {taskMvpCapability
+                              ? "MVP implemented · runtime check pending"
+                              : implementedEducationCapability
+                                ? "Implemented · database-verified workflow"
+                                : plannedBusinessCapability
+                                  ? "Planned"
+                                  : "Design scope · implementation unverified"}
+                          </span>
+                        );
+                      })()}
+                      <span>{capability}</span>
                     </li>
                   ))}
                 </ul>

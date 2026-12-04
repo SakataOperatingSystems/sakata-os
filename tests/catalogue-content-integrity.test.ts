@@ -146,7 +146,7 @@ describe("curated product catalogue content", () => {
     for (const section of [
       "Product promise",
       "Registered modules & destinations",
-      "Core capabilities",
+      "Defined capability scope",
       "Designed for",
       "Key workflows",
       "Core records",
@@ -156,6 +156,14 @@ describe("curated product catalogue content", () => {
     ]) {
       expect(source).toContain(section);
     }
+  });
+
+  it("does not present every catalogue capability as implemented", () => {
+    expect(catalogueImplementation).toContain(
+      "MVP implemented · runtime check pending",
+    );
+    expect(catalogueImplementation).toContain('"Planned"');
+    expect(catalogueImplementation).not.toContain('">✓</span>');
   });
 
   it("contains valid Unicode rather than the known mojibake spellings", () => {
@@ -182,7 +190,6 @@ describe("curated product catalogue content", () => {
       "⌗",
       "❋",
       "→",
-      "✓",
       "·",
       "Grid",
       "List",

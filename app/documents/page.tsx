@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
+  hasActiveProductDeployment,
   hasPermission,
-  requirePermission,
 } from "@/app/lib/auth/authorization";
 import { getOrganizationContext } from "@/app/lib/auth/organization-context";
 import { createClient } from "@/app/lib/supabase/server";
@@ -40,10 +40,85 @@ function formatDate(value: string): string {
       }).format(date);
 }
 
-export default async function DocumentsPage() {
-  await requirePermission("core.documents.read");
+function DocumentsUnavailable({
+  organizationName,
+  schoolDeployed,
+}: {
+  organizationName: string;
+  schoolDeployed: boolean;
+}) {
+  return (
+    <main className="min-h-screen bg-slate-950 px-4 py-8 text-white sm:px-6 sm:py-10">
+      <div className="mx-auto w-full max-w-3xl">
+        <nav
+          aria-label="Breadcrumb"
+          className="mb-8 flex flex-wrap gap-x-3 gap-y-2 text-sm text-slate-400"
+        >
+          <Link className="transition hover:text-white" href="/applications">
+            Applications
+          </Link>
+          {schoolDeployed && (
+            <>
+              <span aria-hidden="true">/</span>
+              <Link className="transition hover:text-white" href="/school">
+                School OS
+              </Link>
+            </>
+          )}
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" className="text-slate-200">
+            Documents
+          </span>
+        </nav>
 
+        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-8">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-400">
+            SAKATA OPERATING SYSTEMS · SCHOOL OS CAPABILITY
+          </p>
+          <h1 className="mt-3 text-3xl font-bold tracking-tight">
+            Document register unavailable
+          </h1>
+          <p className="mt-4 text-sm leading-6 text-slate-400">
+            {schoolDeployed
+              ? `Your role does not include document register access for ${organizationName}. Ask an organisation administrator to grant the required permission if you need it.`
+              : `The document register is a School OS capability. School OS is not actively deployed to ${organizationName}, so this register is unavailable. It is not a Business OS document feature.`}
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            {schoolDeployed && (
+              <Link
+                href="/school"
+                className="rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
+              >
+                Return to School OS
+              </Link>
+            )}
+            <Link
+              href="/applications"
+              className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-slate-500 hover:bg-slate-800"
+            >
+              View applications
+            </Link>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+export default async function DocumentsPage() {
   const context = await getOrganizationContext();
+  const schoolDeployed = await hasActiveProductDeployment("school_os");
+  const canReadDocuments = await hasPermission("core.documents.read");
+
+  if (!schoolDeployed || !canReadDocuments) {
+    return (
+      <DocumentsUnavailable
+        organizationName={context.organization.name}
+        schoolDeployed={schoolDeployed}
+      />
+    );
+  }
+
   const supabase = await createClient();
   const canManage = await hasPermission("core.documents.manage");
   const { data, error } = await supabase
@@ -75,7 +150,7 @@ export default async function DocumentsPage() {
 
         <header className="mb-8">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-400">
-            SAKATA OPERATING SYSTEMS · SHARED CAPABILITY
+            SAKATA OPERATING SYSTEMS · SCHOOL OS CAPABILITY
           </p>
           <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
             Document register

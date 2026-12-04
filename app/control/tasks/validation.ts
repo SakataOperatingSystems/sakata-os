@@ -71,6 +71,16 @@ function validateDueDateTime(value: string): string {
     throw new Error("Invalid due date and time.");
   }
 
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() + 1 !== month ||
+    date.getDate() !== day ||
+    date.getHours() !== hour ||
+    date.getMinutes() !== minute
+  ) {
+    throw new Error("Invalid due date and time.");
+  }
+
   return date.toISOString();
 }
 

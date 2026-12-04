@@ -11,7 +11,7 @@ export default async function SchoolLayout({
   children,
 }: LayoutProps<"/school">) {
   if (!(await hasActiveProductDeployment("school_os"))) {
-    redirect("/applications");
+    redirect("/applications?notice=school-unavailable");
   }
 
   const { organization } = await getOrganizationContext();
@@ -27,6 +27,7 @@ export default async function SchoolLayout({
   const canReadStudents = permissions.has("school.students.read");
   const canReadEnrollments = permissions.has("school.enrollments.read");
   const canReadAttendance = permissions.has("school.attendance.read");
+  const canReadAssessments = permissions.has("school.assessments.read");
   const canReadDocuments = permissions.has("core.documents.read");
   const canReadTasks = permissions.has("core.tasks.read");
   const canReadFinance = permissions.has("school.fees.read");
@@ -39,6 +40,7 @@ export default async function SchoolLayout({
     "school.students.read",
     "school.enrollments.read",
     "school.attendance.read",
+    "school.assessments.read",
     "school.fees.read",
     "core.tasks.read",
     "core.documents.read",
@@ -59,11 +61,11 @@ export default async function SchoolLayout({
                 href="/school"
                 className="mt-1 block text-lg font-semibold text-sky-200"
               >
-                School OS
+                Education OS
               </Link>
             ) : (
               <p className="mt-1 text-lg font-semibold text-sky-200">
-                School OS
+                Education OS
               </p>
             )}
           </div>
@@ -153,6 +155,15 @@ export default async function SchoolLayout({
                 className="text-slate-400 transition hover:text-white"
               >
                 Attendance
+              </Link>
+            )}
+
+            {canReadAssessments && (
+              <Link
+                href="/school/assessments"
+                className="text-slate-400 transition hover:text-white"
+              >
+                Assessments
               </Link>
             )}
 

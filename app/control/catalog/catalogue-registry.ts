@@ -78,10 +78,17 @@ export type CatalogueOrganizationProduct = {
   status: CatalogueStatus;
 };
 
+export type CataloguePlatformDeployment = {
+  productCode: string;
+  activeOrganizations: number;
+  organizationNames: string[];
+};
+
 export type CatalogueRegistryResponse = {
   source: "supabase";
   products: CatalogueRegistryProduct[];
   organizationProducts: CatalogueOrganizationProduct[];
+  platformDeployments: CataloguePlatformDeployment[] | null;
   moduleDefinitionCount: number;
   activeModuleDefinitionCount: number;
 };
@@ -226,10 +233,53 @@ export function parseCatalogueRegistryResponse(
     );
   }
 
+  let platformDeployments: CataloguePlatformDeployment[] | null = null;
+
+  if (value.platformDeployments !== null) {
+    if (!Array.isArray(value.platformDeployments)) {
+      throw new Error("Catalogue registry contains invalid platform deployments.");
+    }
+
+    const deploymentCodes = new Set<string>();
+
+    platformDeployments = value.platformDeployments.map((deployment) => {
+      if (
+        !isRecord(deployment) ||
+        !isNonEmptyString(deployment.productCode) ||
+        typeof deployment.activeOrganizations !== "number" ||
+        !Number.isSafeInteger(deployment.activeOrganizations) ||
+        deployment.activeOrganizations < 0 ||
+        !Array.isArray(deployment.organizationNames) ||
+        deployment.organizationNames.some(
+          (name) => typeof name !== "string",
+        )
+      ) {
+        throw new Error(
+          "Catalogue registry contains an invalid platform deployment.",
+        );
+      }
+
+      if (deploymentCodes.has(deployment.productCode)) {
+        throw new Error(
+          "Catalogue registry contains duplicate platform deployments.",
+        );
+      }
+
+      deploymentCodes.add(deployment.productCode);
+
+      return {
+        productCode: deployment.productCode,
+        activeOrganizations: deployment.activeOrganizations,
+        organizationNames: deployment.organizationNames as string[],
+      };
+    });
+  }
+
   return {
     source: "supabase",
     products,
     organizationProducts,
+    platformDeployments,
     moduleDefinitionCount: value.moduleDefinitionCount,
     activeModuleDefinitionCount: value.activeModuleDefinitionCount,
   };

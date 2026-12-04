@@ -136,9 +136,6 @@ revoke all on table public.organization_number_sequences from authenticated;
 
 grant select on table public.organization_number_sequences to authenticated;
 
-revoke all on function public.next_organization_number(uuid, text, integer)
-    from public;
-
 revoke all on function public.next_organization_number(uuid, text, integer, text)
     from public;
 

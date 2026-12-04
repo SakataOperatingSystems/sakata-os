@@ -103,8 +103,15 @@ export default async function SchoolCommandCenter() {
   const canReadTasks = permissions.has("core.tasks.read");
   const canReadFinance = permissions.has("school.fees.read");
   const canReadStudents = permissions.has("school.students.read");
+  const canReadAssessments = permissions.has("school.assessments.read");
 
-  if (!canReadAdmissions && !canReadTasks && !canReadFinance && !canReadStudents) {
+  if (
+    !canReadAdmissions &&
+    !canReadTasks &&
+    !canReadFinance &&
+    !canReadStudents &&
+    !canReadAssessments
+  ) {
     return null;
   }
 
@@ -271,21 +278,28 @@ export default async function SchoolCommandCenter() {
   }
 
   if (canReadTasks) {
-    const { data, count, error } = await supabase
-      .from("tasks")
-      .select("id, title, status, assigned_to_user_id, due_at", {
-        count: "exact",
-      })
-      .eq("organization_id", organizationId)
-      .in("status", ["open", "in_progress"])
-      .order("due_at", { ascending: true, nullsFirst: false })
-      .limit(20);
+    const { data, error } = await supabase.rpc(
+      "get_school_tasks_for_current_user",
+      {
+        p_organization_id: organizationId,
+        p_search: null,
+        p_status: null,
+        p_priority: null,
+      },
+    );
 
     if (error) {
       throw new Error(`Failed to load active tasks: ${error.message}`);
     }
-    tasks = (data ?? []) as TaskItem[];
-    activeTaskCount = count ?? 0;
+    const activeTasks = ((data ?? []) as TaskItem[])
+      .filter((task) => task.status === "open" || task.status === "in_progress")
+      .sort((left, right) => {
+        if (!left.due_at) return right.due_at ? 1 : 0;
+        if (!right.due_at) return -1;
+        return left.due_at.localeCompare(right.due_at);
+      });
+    activeTaskCount = activeTasks.length;
+    tasks = activeTasks.slice(0, 20);
   }
 
   if (canReadFinance) {
@@ -546,6 +560,14 @@ export default async function SchoolCommandCenter() {
               className="rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 hover:border-slate-500"
             >
               Finance
+            </Link>
+          ) : null}
+          {canReadAssessments ? (
+            <Link
+              href="/school/assessments"
+              className="rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 hover:border-slate-500"
+            >
+              Assessments
             </Link>
           ) : null}
         </div>

@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SAKATA OPERATING SYSTEMS
 
-## Getting Started
+The multi-tenant operating systems platform from SAKATA TECHNOLOGIES. Product
+scope is defined by the canonical portfolio in
+[`docs/SAKATA-EXECUTION-STATE.md`](./docs/SAKATA-EXECUTION-STATE.md); catalogue
+definitions are not evidence that a product is production-ready.
 
-First, run the development server:
+## Local development
+
+Install dependencies and run the development server:
 
 ```bash
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The local development URL is `http://localhost:3000`. This is for development
+only; it is not the public address for customers or phones.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Phone installation
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The app includes a web manifest and SAKATA light/dark brand icons. After it is
+deployed to a public HTTPS address, open that address on a phone:
 
-## Learn More
+- **Android:** open it in Chrome and choose **Install app** or **Add to Home
+  screen** from the browser menu.
+- **iPhone/iPad:** open it in Safari, tap **Share**, then **Add to Home Screen**.
 
-To learn more about Next.js, take a look at the following resources:
+The installed app connects to the deployed service and requires an internet
+connection. It does not cache authenticated pages or tenant data for offline
+use. Vercel Preview is configured to use a separate Supabase Preview project;
+Production remains separate and unchanged. The Preview URL is available after
+the reviewed Preview branch deploys successfully. A Production release still
+requires its own environment variables, authentication redirect URLs, and
+database/migration review.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Checks
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm test
+npm run lint
+npm run build
+```

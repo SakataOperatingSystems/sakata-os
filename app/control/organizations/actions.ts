@@ -57,6 +57,7 @@ export async function deployOrganizationProduct(
   revalidatePath("/control/organizations");
   revalidatePath(`/control/organizations/${organizationId}`);
   revalidatePath("/control/catalog");
+  revalidatePath("/applications");
 
   return result;
 }

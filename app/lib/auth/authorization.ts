@@ -171,7 +171,7 @@ export async function hasControlPlaneAccess(): Promise<boolean> {
 
 export async function requireControlPlaneAccess(): Promise<void> {
   if (!(await hasControlPlaneAccess())) {
-    redirect("/applications");
+    redirect("/applications?notice=control-access");
   }
 }
 export async function hasActiveProductDeployment(

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import SignOutButton from "@/app/components/sign-out-button";
 import ThemeToggle from "@/app/components/theme-toggle";
 import {
   getCurrentPermissions,
@@ -14,15 +15,16 @@ export default async function BusinessLayout({
   children: ReactNode;
 }) {
   if (!(await hasActiveProductDeployment("business_os"))) {
-    redirect("/applications");
+    redirect("/applications?notice=business-unavailable");
   }
 
   const permissions = await getCurrentPermissions();
   if (!permissions.has("core.tasks.read")) {
-    redirect("/applications");
+    redirect("/applications?notice=business-access");
   }
 
-  const { organization } = await getOrganizationContext();
+  const { organization, profile } = await getOrganizationContext();
+  const canReadAccounts = permissions.has("business.accounts.read");
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
@@ -30,6 +32,9 @@ export default async function BusinessLayout({
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-5 px-6 py-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+              SAKATA TECHNOLOGIES
+            </p>
+            <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
               SAKATA OPERATING SYSTEMS
             </p>
             <Link
@@ -40,15 +45,29 @@ export default async function BusinessLayout({
             </Link>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-end gap-4">
             <ThemeToggle />
             <div className="text-right">
               <p className="text-xs uppercase tracking-wider text-slate-500">
-                Organization
+                Organisation
               </p>
               <p className="mt-1 text-sm font-medium text-slate-200">
                 {organization.name}
               </p>
+              <p className="text-xs capitalize text-slate-500">
+                {organization.organization_type}
+              </p>
+            </div>
+            <div className="border-l border-slate-800 pl-4 text-right">
+              <p className="text-xs uppercase tracking-wider text-slate-500">
+                Signed in
+              </p>
+              <p className="mt-1 text-sm font-medium text-slate-200">
+                {profile.display_name}
+              </p>
+              <div className="mt-2">
+                <SignOutButton />
+              </div>
             </div>
           </div>
         </div>
@@ -66,6 +85,20 @@ export default async function BusinessLayout({
               className="text-slate-400 transition hover:text-white"
             >
               Tasks
+            </Link>
+            {canReadAccounts && (
+              <Link
+                href="/business/accounts"
+                className="text-slate-400 transition hover:text-white"
+              >
+                Customers &amp; Suppliers
+              </Link>
+            )}
+            <Link
+              href="/business#capabilities"
+              className="text-slate-400 transition hover:text-white"
+            >
+              Capabilities
             </Link>
             <Link
               href="/applications"

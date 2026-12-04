@@ -1,5 +1,5 @@
--- Reuses the live canonical product and module identities; inserts only missing rows and links.
--- Existing IDs, descriptions, statuses, assignments, and organization enablement are never overwritten.
+-- Reuses canonical product/module identities, creating only missing catalogue rows and links.
+-- Preserves existing IDs and organization enablement; retires only legacy school-module links.
 
 begin;
 
@@ -26,6 +26,20 @@ values
     ('construction_os', 'SAKATA Construction OS'),
     ('agriculture_os', 'SAKATA Agriculture OS'),
     ('workforce_os', 'SAKATA Workforce OS');
+
+update public.product_definitions product
+set name = name_aliases.canonical_name
+from (values
+    ('school_os', 'SAKATA School OS', 'SAKATA Education OS'),
+    ('retail_os', 'SAKATA Retail OS', 'SAKATA Commerce OS'),
+    ('real_estate_os', 'SAKATA Real Estate OS', 'SAKATA Property OS'),
+    ('hotel_os', 'SAKATA Hotel OS', 'SAKATA Hospitality OS'),
+    ('factory_os', 'SAKATA Factory OS', 'SAKATA Manufacturing OS'),
+    ('wholesale_os', 'SAKATA Wholesale OS', 'SAKATA Supply Chain OS'),
+    ('hospital_os', 'SAKATA Hospital OS', 'SAKATA Healthcare Administration OS')
+) as name_aliases(code, legacy_name, canonical_name)
+where product.code = name_aliases.code
+  and product.name = name_aliases.legacy_name;
 
 do $$
 declare
@@ -257,6 +271,11 @@ values
     ('workforce_os', 'workforce_os_performance_reviews', 'Performance reviews', 110),
     ('workforce_os', 'workforce_os_workforce_reports', 'Workforce reports', 120);
 
+insert into public.module_definitions (code, name, status)
+select distinct module_code, module_name, 'active'
+from sakata_expected_catalogue_modules
+on conflict (code) do nothing;
+
 do $$
 declare
     mismatch record;
@@ -285,6 +304,21 @@ from sakata_expected_catalogue_modules expected
 join public.product_definitions product on product.code = expected.product_code
 join public.module_definitions module on module.code = expected.module_code
 on conflict (product_definition_id, module_definition_id) do nothing;
+
+update public.product_modules assignment
+set status = 'suspended'
+from public.product_definitions product,
+     public.module_definitions module
+where assignment.product_definition_id = product.id
+  and assignment.module_definition_id = module.id
+  and product.code = 'school_os'
+  and assignment.status = 'active'
+  and not exists (
+      select 1
+      from sakata_expected_catalogue_modules expected
+      where expected.product_code = product.code
+        and expected.module_code = module.code
+  );
 
 do $$
 declare

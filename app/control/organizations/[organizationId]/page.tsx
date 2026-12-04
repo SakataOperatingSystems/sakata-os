@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
+  getPlatformControlPlaneAccess,
   getPermissionsForOrganization,
   hasPermission,
   requirePermission,
 } from "@/app/lib/auth/authorization";
 import { getOrganizationContext } from "@/app/lib/auth/organization-context";
 import { createClient } from "@/app/lib/supabase/server";
+import DeployProductControl from "../deploy-product-control";
 
 type Organization = {
   id: string;
@@ -101,6 +103,8 @@ export default async function OrganizationDetailPage({ params }: PageProps) {
       .select(
         `
           id,
+          product_definition_id,
+          status,
           product_definitions (
             id,
             code,
@@ -110,7 +114,6 @@ export default async function OrganizationDetailPage({ params }: PageProps) {
         `
       )
       .eq("organization_id", organization.id)
-      .eq("status", "active")
       .order("created_at");
 
   if (deploymentsError) {
@@ -125,7 +128,11 @@ export default async function OrganizationDetailPage({ params }: PageProps) {
         ? organizationProduct.product_definitions[0]
         : organizationProduct.product_definitions;
 
-      if (!product) {
+      if (
+        organizationProduct.status !== "active" ||
+        !product ||
+        product.status !== "active"
+      ) {
         return null;
       }
 
@@ -169,6 +176,34 @@ export default async function OrganizationDetailPage({ params }: PageProps) {
     (total, deployment) => total + deployment.moduleCount,
     0
   );
+  const canDeployProducts =
+    organization.status === "active" &&
+    (await getPlatformControlPlaneAccess());
+  const assignedProductIds = new Set(
+    (organizationProducts ?? []).map(
+      (organizationProduct) => organizationProduct.product_definition_id,
+    ),
+  );
+  let deployableProducts: { code: string; name: string }[] = [];
+
+  if (canDeployProducts) {
+    const { data: productDefinitions, error: productDefinitionsError } =
+      await supabase
+        .from("product_definitions")
+        .select("id, code, name")
+        .eq("status", "active")
+        .order("name");
+
+    if (productDefinitionsError) {
+      throw new Error(
+        `Failed to load deployable products: ${productDefinitionsError.message}`,
+      );
+    }
+
+    deployableProducts = (productDefinitions ?? [])
+      .filter((product) => !assignedProductIds.has(product.id))
+      .map(({ code, name }) => ({ code, name }));
+  }
 
   const [canReadWorkflows, canReadTasks, canReadAutomation] =
     isCurrentOrganization
@@ -345,6 +380,13 @@ export default async function OrganizationDetailPage({ params }: PageProps) {
               organization.
             </p>
           </div>
+
+          {canDeployProducts && (
+            <DeployProductControl
+              organizationId={organization.id}
+              products={deployableProducts}
+            />
+          )}
 
           {deployments.length > 0 ? (
             <div className="grid gap-4 md:grid-cols-2">

@@ -28,6 +28,7 @@ const validResponse = {
   organizationProducts: [
     { productDefinitionId: "product-1", status: "active" },
   ],
+  platformDeployments: null,
   moduleDefinitionCount: 1,
   activeModuleDefinitionCount: 1,
 };
@@ -67,6 +68,7 @@ describe("database-backed catalogue registry response", () => {
         source: "supabase",
         products: [],
         organizationProducts: [],
+        platformDeployments: null,
         moduleDefinitionCount: 0,
         activeModuleDefinitionCount: 0,
       }),
@@ -74,9 +76,51 @@ describe("database-backed catalogue registry response", () => {
       source: "supabase",
       products: [],
       organizationProducts: [],
+      platformDeployments: null,
       moduleDefinitionCount: 0,
       activeModuleDefinitionCount: 0,
     });
+  });
+
+  it("preserves platform-wide deployment summaries when control access exists", () => {
+    expect(
+      parseCatalogueRegistryResponse({
+        ...validResponse,
+        platformDeployments: [
+          {
+            productCode: "business_os",
+            activeOrganizations: 2,
+            organizationNames: ["Nakawa Hardware & Tools", "SAKATA Demo School"],
+          },
+        ],
+      }).platformDeployments,
+    ).toEqual([
+      {
+        productCode: "business_os",
+        activeOrganizations: 2,
+        organizationNames: ["Nakawa Hardware & Tools", "SAKATA Demo School"],
+      },
+    ]);
+  });
+
+  it("rejects malformed or duplicate platform deployment rows", () => {
+    expect(() =>
+      parseCatalogueRegistryResponse({
+        ...validResponse,
+        platformDeployments: [
+          { productCode: "business_os", activeOrganizations: -1, organizationNames: [] },
+        ],
+      }),
+    ).toThrow("invalid platform deployment");
+    expect(() =>
+      parseCatalogueRegistryResponse({
+        ...validResponse,
+        platformDeployments: [
+          { productCode: "business_os", activeOrganizations: 1, organizationNames: [] },
+          { productCode: "business_os", activeOrganizations: 2, organizationNames: [] },
+        ],
+      }),
+    ).toThrow("duplicate platform deployments");
   });
 
   it("preserves actual product, module, and organization statuses", () => {

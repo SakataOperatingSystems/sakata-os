@@ -1,5 +1,5 @@
 ﻿import type { ReactNode } from "react";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import ThemeRuntime from "@/app/components/theme-runtime";
 import { themeInitializationScript } from "@/app/lib/theme-preference";
@@ -18,6 +18,39 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "SAKATA OPERATING SYSTEMS | SAKATA TECHNOLOGIES",
   description: "The multi-tenant operating systems platform from SAKATA TECHNOLOGIES.",
+  applicationName: "SAKATA OPERATING SYSTEMS",
+  appleWebApp: {
+    capable: true,
+    title: "SAKATA OS",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: [
+      {
+        url: "/icons/sakata-ops-favicon-light.png",
+        type: "image/png",
+        sizes: "32x32",
+        media: "(prefers-color-scheme: light)",
+      },
+      {
+        url: "/icons/sakata-ops-favicon-dark.png",
+        type: "image/png",
+        sizes: "32x32",
+        media: "(prefers-color-scheme: dark)",
+      },
+    ],
+    apple: [
+      {
+        url: "/icons/sakata-ops-apple.png",
+        type: "image/png",
+        sizes: "180x180",
+      },
+    ],
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0b1020",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

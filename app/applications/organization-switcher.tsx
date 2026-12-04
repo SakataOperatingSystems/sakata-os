@@ -22,15 +22,15 @@ export default async function OrganizationSwitcher() {
     return (
       <section className="mb-8 rounded-xl border border-slate-800 bg-slate-900/60 px-5 py-4">
         <div className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-          Active Organization
+          Active organisation
         </div>
 
         <div className="mt-1 text-sm font-medium text-white">
           {activeOrganization.name}
         </div>
 
-        <div className="mt-1 text-xs text-slate-500">
-          {activeOrganization.slug}
+        <div className="mt-1 text-xs capitalize text-slate-500">
+          {activeOrganization.organization_type} · {activeOrganization.slug}
         </div>
       </section>
     );
@@ -40,11 +40,12 @@ export default async function OrganizationSwitcher() {
     <section className="mb-8 rounded-xl border border-slate-800 bg-slate-900/60 px-5 py-4">
       <div className="mb-3">
         <div className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-          Active Organization
+          Active organisation
         </div>
 
         <div className="mt-1 text-sm text-slate-400">
-          Switch the organization you are operating in.
+          You belong to {memberships.length} organisations. Switch the
+          organisation you are operating in.
         </div>
       </div>
 

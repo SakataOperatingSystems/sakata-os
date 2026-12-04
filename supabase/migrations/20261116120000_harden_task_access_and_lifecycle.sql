@@ -1,7 +1,12 @@
 -- Enforce the dedicated task-read permission at the database boundary and
 -- keep task lifecycle transitions valid for every authenticated write path.
 
+begin;
+
 drop policy if exists "organization members can read tasks"
+on public.tasks;
+
+drop policy if exists "organization members with task read permission can read tasks"
 on public.tasks;
 
 create policy "organization members with task read permission can read tasks"
@@ -20,8 +25,19 @@ create or replace function public.enforce_active_task_assignee()
 returns trigger
 language plpgsql
 as $$
+declare
+    v_assignee_changed boolean;
 begin
-    if new.assigned_to_user_id is not null
+    if tg_op = 'INSERT' then
+        v_assignee_changed := true;
+    else
+        v_assignee_changed :=
+            new.assigned_to_user_id is distinct from old.assigned_to_user_id
+            or new.organization_id is distinct from old.organization_id;
+    end if;
+
+    if v_assignee_changed
+       and new.assigned_to_user_id is not null
        and not exists (
            select 1
            from public.organization_memberships om
@@ -99,3 +115,5 @@ create trigger enforce_task_state_transition
 before insert or update on public.tasks
 for each row
 execute function public.enforce_task_state_transition();
+
+commit;

@@ -3,6 +3,10 @@ export type ModuleDestination = {
   label: string;
 };
 
+// Products that may be provisioned to an organization from the control
+// plane: only products with at least one implemented application workspace.
+export const DEPLOYABLE_PRODUCT_CODES = ["business_os", "school_os"] as const;
+
 const implementedModuleDestinations: Record<string, ModuleDestination> = {
   business_os_tasks_projects: {
     href: "/business/tasks",

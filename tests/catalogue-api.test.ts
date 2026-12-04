@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   requirePermission: vi.fn(),
   getOrganizationContext: vi.fn(),
   createClient: vi.fn(),
+  rpc: vi.fn(),
   results: new Map<
     string,
     { data: unknown[] | null; error: { message: string } | null }
@@ -111,8 +112,20 @@ function setResults(
   mocks.getOrganizationContext.mockResolvedValue({
     organizationId: "org-authorized",
   });
+  mocks.rpc.mockResolvedValue({
+    data: [
+      {
+        product_code: "business_os",
+        product_name: "SAKATA Business OS",
+        active_organizations: 2,
+        organization_names: ["Nakawa Hardware & Tools", "SAKATA Demo School"],
+      },
+    ],
+    error: null,
+  });
   mocks.createClient.mockResolvedValue({
     from: (table: string) => createQuery(table),
+    rpc: mocks.rpc,
   });
 }
 
@@ -151,6 +164,14 @@ describe("GET /api/control/catalog", () => {
           status: "active",
         },
       ],
+      platformDeployments: [
+        {
+          productCode: "business_os",
+          productName: "SAKATA Business OS",
+          activeOrganizations: 2,
+          organizationNames: ["Nakawa Hardware & Tools", "SAKATA Demo School"],
+        },
+      ],
       moduleDefinitionCount: 1,
       activeModuleDefinitionCount: 1,
     });
@@ -173,9 +194,30 @@ describe("GET /api/control/catalog", () => {
     expect(response.status).toBe(200);
     expect(body.products).toEqual([]);
     expect(body.organizationProducts).toEqual([]);
+    expect(body.platformDeployments).toEqual([
+      {
+        productCode: "business_os",
+        productName: "SAKATA Business OS",
+        activeOrganizations: 2,
+        organizationNames: ["Nakawa Hardware & Tools", "SAKATA Demo School"],
+      },
+    ]);
     expect(body.moduleDefinitionCount).toBe(0);
     expect(body.activeModuleDefinitionCount).toBe(0);
     expect(mocks.filters.has("organization_products")).toBe(false);
+  });
+
+  it("reports platform deployments as unavailable when the summary RPC is denied", async () => {
+    mocks.rpc.mockResolvedValue({
+      data: null,
+      error: { message: "Platform control access required" },
+    });
+
+    const response = await GET();
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.platformDeployments).toBeNull();
   });
 
   it("surfaces database errors instead of returning a success-shaped fallback", async () => {

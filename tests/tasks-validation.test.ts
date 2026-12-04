@@ -3,6 +3,7 @@ import {
   getTaskExceptions,
   isValidTaskStateTransition,
   TASK_STATE_TRANSITIONS,
+  validateTaskInput,
 } from "@/app/control/tasks/validation";
 
 describe("task state transitions", () => {
@@ -120,6 +121,31 @@ describe("task state transitions", () => {
         new Date("2026-09-26T10:00:00.000Z")
       )
     ).toEqual([]);
-  });});
+  });
+});
 
+describe("task due date validation", () => {
+  function formWithDueDate(dueAt: string): FormData {
+    const formData = new FormData();
+    formData.set("title", "Review weekly operations");
+    formData.set("status", "open");
+    formData.set("priority", "normal");
+    formData.set("due_at", dueAt);
+    return formData;
+  }
 
+  it("accepts a real local calendar date and converts it to an ISO timestamp", () => {
+    expect(() =>
+      validateTaskInput(formWithDueDate("2026-11-18T10:30")),
+    ).not.toThrow();
+    expect(
+      validateTaskInput(formWithDueDate("2026-11-18T10:30")).dueAt,
+    ).toMatch(/Z$/);
+  });
+
+  it("rejects dates that JavaScript would otherwise normalize into another month", () => {
+    expect(() =>
+      validateTaskInput(formWithDueDate("2026-02-31T10:30")),
+    ).toThrow("Invalid due date and time.");
+  });
+});

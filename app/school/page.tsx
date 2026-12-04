@@ -13,6 +13,7 @@ export default async function SchoolHome() {
     "school.students.read",
     "school.enrollments.read",
     "school.attendance.read",
+    "school.assessments.read",
     "school.fees.read",
     "core.tasks.read",
     "core.documents.read",
@@ -39,6 +40,7 @@ export default async function SchoolHome() {
   const canReadStudents = permissions.has("school.students.read");
   const canReadEnrollments = permissions.has("school.enrollments.read");
   const canReadAttendance = permissions.has("school.attendance.read");
+  const canReadAssessments = permissions.has("school.assessments.read");
   const canReadFinance = permissions.has("school.fees.read");
 
   return (
@@ -53,7 +55,7 @@ export default async function SchoolHome() {
               </p>
 
               <h1 className="text-4xl font-bold tracking-tight md:text-5xl">
-                School OS
+                Education OS
               </h1>
 
               <p className="mt-4 max-w-3xl text-base leading-7 text-slate-400">
@@ -73,7 +75,7 @@ export default async function SchoolHome() {
               </p>
 
               <p className="mt-1 text-sm text-emerald-400">
-                School OS Active
+                Education OS Active
               </p>
             </div>
           </div>
@@ -300,6 +302,27 @@ export default async function SchoolHome() {
                 </p>
 
                 <p className="mt-5 text-sm font-semibold text-slate-300 group-hover:text-amber-300">
+                  Open module &gt;
+                </p>
+              </Link>
+            )}
+
+            {canReadAssessments && (
+              <Link
+                href="/school/assessments"
+                className="group rounded-2xl border border-slate-800 bg-slate-900 p-6 transition hover:border-violet-500/40 hover:bg-slate-900/90"
+              >
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-violet-400">
+                  Academic Performance
+                </p>
+                <h3 className="mt-3 text-xl font-semibold group-hover:text-violet-200">
+                  Assessments &amp; Results
+                </h3>
+                <p className="mt-3 text-sm leading-6 text-slate-400">
+                  Build subject assessments for enrolled classes, record every
+                  learner outcome, moderate marks, and publish verified results.
+                </p>
+                <p className="mt-5 text-sm font-semibold text-slate-300 group-hover:text-violet-300">
                   Open module &gt;
                 </p>
               </Link>
