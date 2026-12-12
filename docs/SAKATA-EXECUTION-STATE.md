@@ -2,6 +2,42 @@
 
 **Updated:** 2026-11-16
 
+## Preview readiness verification (2026-12-12)
+
+- The public HTTPS Vercel Preview is reachable and the owner session previously
+  loaded the School OS command center. Authenticated navigation reached School OS
+  admissions, academic periods, classes, and academic structure. This verifies
+  those route responses in that session, not the entire product catalogue.
+- A Preview-only SQL audit found the organization-scoped `organization_admin`
+  role had the platform-only `platform.control.read` permission. Removed that
+  single role-permission row in the verified `sakata-os-preview` project.
+  Follow-up query returned zero organization-scoped roles with platform
+  permissions; the separate platform administrator grant remained present.
+  Production was not changed.
+- A Preview-only synthetic academic period and academic structure were saved
+  through the authenticated application. Class creation then exposed a source
+  defect: its form collected free-text education/class levels while the server
+  action requires organization-owned academic-structure IDs. The form now
+  selects active organization-scoped education and class levels and disables
+  submission until a valid structure is selected. This source fix has not yet
+  been deployed to Preview.
+- A real Preview admissions submission was rejected by the existing atomic
+  database RPC with `The active student_admission workflow is not configured
+  for this organization.` A read-only Preview query confirmed there are no
+  `student_admission` workflow definitions. No admission record was created.
+  The existing authenticated workflow-management UI is the supported
+  configuration path; the current browser session expired before it could be
+  configured and verified. Do not create an admission outside the configured
+  workflow or report the student lifecycle as end-to-end operational.
+- Verification after the class-form source change: all **307 tests across 44
+  files** passed, `tsc --noEmit` passed, focused ESLint passed, the Next.js
+  production build generated all 53 pages, and `git diff --check` passed.
+  These checks do not prove Preview deployment, live RLS, or workflow execution.
+- Password recovery remains unverified after the previously observed Supabase
+  HTTP 429. Staff invitation, tenant-isolation integration tests, and a complete
+  persisted student lifecycle remain unverified. The 16-product catalogue is
+  not a claim that all 16 products are implemented.
+
 ## Education OS assessments and results (2026-12-03)
 
 - Added `/school/assessments` and assessment detail routes for subject setup, class/period assessments, roster-based score/absence/exemption entry, moderation, correction returns, and result publication.
@@ -68,7 +104,11 @@
 
 ## Next priority
 
-Continue verifying module destinations and the authenticated catalogue experience. Do not apply unrelated pending migrations.
+An automated source-level regression check confirms every configured module destination
+resolves to an App Router `page.tsx`. This verifies route-file presence only; it does
+not verify authenticated access or live authorization/database behavior. Continue
+verifying the authenticated catalogue experience when an authenticated session is
+available. Do not apply unrelated pending migrations.
 
 ## Production-linked database limitation
 

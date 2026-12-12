@@ -30,11 +30,13 @@ export default async function ClassesPage() {
   const [
     { data: classes, error: classesError },
     { data: academicPeriods, error: periodsError },
+    { data: educationLevels, error: educationLevelsError },
+    { data: classLevels, error: classLevelsError },
   ] = await Promise.all([
     supabase
       .from("classes")
       .select(
-        "id, academic_period_id, name, code, education_level, class_level, stream, status, created_at, updated_at"
+        "id, academic_period_id, education_level_id, class_level_id, name, code, education_level, class_level, stream, status, created_at, updated_at"
       )
       .eq("organization_id", organization.id)
       .order("academic_period_id", { ascending: false })
@@ -49,6 +51,20 @@ export default async function ClassesPage() {
       .eq("organization_id", organization.id)
       .order("academic_year", { ascending: false })
       .order("period_number", { ascending: true }),
+
+    supabase
+      .from("education_levels")
+      .select("id, code, name, status")
+      .eq("organization_id", organization.id)
+      .order("display_order", { ascending: true })
+      .order("name", { ascending: true }),
+
+    supabase
+      .from("class_levels")
+      .select("id, education_level_id, code, name, status")
+      .eq("organization_id", organization.id)
+      .order("display_order", { ascending: true })
+      .order("name", { ascending: true }),
   ]);
 
   if (classesError) {
@@ -58,6 +74,18 @@ export default async function ClassesPage() {
   if (periodsError) {
     throw new Error(
       `Failed to load academic periods: ${periodsError.message}`
+    );
+  }
+
+  if (educationLevelsError) {
+    throw new Error(
+      `Failed to load education levels: ${educationLevelsError.message}`
+    );
+  }
+
+  if (classLevelsError) {
+    throw new Error(
+      `Failed to load class levels: ${classLevelsError.message}`
     );
   }
 
@@ -104,6 +132,8 @@ export default async function ClassesPage() {
             <ClassForm
               action={createClass}
               academicPeriods={academicPeriods ?? []}
+              educationLevels={educationLevels ?? []}
+              classLevels={classLevels ?? []}
             />
           </section>
         )}
@@ -205,15 +235,17 @@ export default async function ClassesPage() {
                                 <ClassForm
                                   action={updateClass}
                                   academicPeriods={academicPeriods ?? []}
+                                  educationLevels={educationLevels ?? []}
+                                  classLevels={classLevels ?? []}
                                   initialValues={{
                                     id: item.id,
                                     academicPeriodId:
                                       item.academic_period_id,
                                     name: item.name,
                                     code: item.code,
-                                    educationLevel:
-                                      item.education_level,
-                                    classLevel: item.class_level,
+                                    educationLevelId:
+                                      item.education_level_id,
+                                    classLevelId: item.class_level_id,
                                     stream: item.stream ?? "",
                                     status: item.status,
                                   }}
